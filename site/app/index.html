@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="light dark" />
+    <script>
+      try {
+        const theme = localStorage.getItem("md2card-ui-theme");
+        document.documentElement.dataset.uiTheme = theme === "dark" || (theme !== "light" && matchMedia("(prefers-color-scheme: dark)").matches) ? "dark" : "light";
+      } catch {}
+    </script>
+    <meta
+      name="description"
+      content="徐塔迪图文排版工作台（基于开源 Md2Card）：在本地浏览器中预览技术卡片并下载 PNG ZIP。"
+    />
+    <meta name="robots" content="noindex, follow" />
+    <link rel="canonical" href="https://xutadi.github.io/md2card/app/" />
+    <link rel="icon" href="../xutadi-favicon.svg" type="image/svg+xml" />
+    <title>徐塔迪图文排版工作台</title>
+    <script type="module" crossorigin src="../assets/app-CoFvvJRp.js"></script>
+    <link rel="modulepreload" crossorigin href="../assets/modulepreload-polyfill-B5Qt9EMX.js">
+    <link rel="stylesheet" crossorigin href="../assets/app-TXMit27I.css">
+  </head>
+  <body>
+    <div id="app"></div>
+  </body>
+</html>
