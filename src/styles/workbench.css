@@ -53,7 +53,7 @@
 :root[data-ui-theme="dark"] body,
 :root[data-ui-theme="dark"] .application-shell { background: var(--workbench-base); }
 :root[data-ui-theme="dark"] .topbar { background: rgba(26, 25, 43, .94); border-color: #302d4a; }
-:root[data-ui-theme="dark"] .brand-mark { background: #6c5ce7; }
+:root[data-ui-theme="dark"] .brand-mark { filter: drop-shadow(0 2px 6px rgba(0, 0, 0, .45)) brightness(1.06); }
 :root[data-ui-theme="dark"] .brand small { border-color: #3b3b57; color: #b6b3cc; }
 :root[data-ui-theme="dark"] .privacy-note { color: #b8b5cc; }
 :root[data-ui-theme="dark"] .workspace-site-nav { border-color: #3b3b57; }
@@ -289,4 +289,65 @@
 
 @media (max-width: 720px) {
   .preview-layout-control button { min-width: 34px; min-height: 24px; padding: 0 5px; }
+}
+
+.editor-format-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; }
+.editor-format-bar button, .editor-format-bar select {
+  min-height: 34px; padding: 4px 8px; border: 1px solid currentColor; border-radius: 6px;
+  background: transparent; color: inherit; font: inherit; font-size: 12px;
+}
+.editor-format-hint { margin: 5px 0 8px; font-size: 11px; opacity: .8; }
+.editor-format-bar .format-icon-button {
+  width: 36px; min-width: 36px; padding: 0;
+  display: inline-flex; align-items: center; justify-content: center;
+}
+.editor-format-bar .editor-format-icon { width: 17px; height: 17px; }
+.editor-format-bar .format-divider { width: 1px; height: 20px; margin: 0 2px; background: currentColor; opacity: .2; }
+@media (max-width: 520px) {
+  .editor-format-bar { gap: 4px; }
+  .editor-format-bar .format-icon-button { width: 33px; min-width: 33px; }
+  .editor-format-bar .format-divider { margin: 0 1px; }
+}
+
+/* 图标按钮的文字说明：鼠标悬停、键盘聚焦、手机点按都会显示，避免只靠图标猜功能。 */
+.editor-format-bar [data-tip] { position: relative; }
+.editor-format-bar [data-tip]::after {
+  content: attr(data-tip);
+  position: absolute; left: 50%; bottom: calc(100% + 6px); z-index: 40;
+  padding: 4px 8px; border-radius: 7px;
+  background: #2b2a26; color: #fffefa;
+  font-size: 11.5px; font-weight: 600; line-height: 1.45; letter-spacing: .01em; white-space: nowrap;
+  box-shadow: 0 6px 18px rgba(38, 32, 26, .22);
+  opacity: 0; pointer-events: none;
+  transform: translate(-50%, 4px);
+  transition: opacity .12s ease, transform .12s ease;
+}
+/* 最左边的按钮贴着面板边缘，气泡改为左对齐，避免被裁掉一半。 */
+.editor-format-bar [data-tip]:first-child::after { left: 0; transform: translate(0, 4px); }
+.editor-format-bar [data-tip].is-tip-open::after,
+.editor-format-bar [data-tip]:focus-visible::after { opacity: 1; transform: translate(-50%, 0); }
+.editor-format-bar [data-tip]:first-child.is-tip-open::after,
+.editor-format-bar [data-tip]:first-child:focus-visible::after { transform: translate(0, 0); }
+/* 触屏设备上 :hover 会“粘住”，只靠点按控制；鼠标设备才用悬停触发。 */
+@media (hover: hover) and (pointer: fine) {
+  .editor-format-bar [data-tip]:hover::after { opacity: 1; transform: translate(-50%, 0); }
+  .editor-format-bar [data-tip]:first-child:hover::after { transform: translate(0, 0); }
+}
+:root[data-ui-theme="dark"] .editor-format-bar [data-tip]::after {
+  background: #f1effb; color: #1a192b; box-shadow: 0 6px 18px rgba(0, 0, 0, .45);
+}
+
+.card-article-title {
+  margin: 0;
+  font-size: max(52px, var(--heading-2, 52px));
+  font-weight: var(--heading-weight, 740);
+  line-height: 1.16;
+  overflow-wrap: anywhere;
+}
+
+.card-page .card-article-title,
+.measure-stage .card-article-title,
+.card-page .card-cover.cover-integrated,
+.measure-stage .card-cover.cover-integrated {
+  margin-bottom: calc(var(--heading-after, 0px) + var(--block-gap, 16px) + 24px);
 }

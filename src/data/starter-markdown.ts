@@ -7,7 +7,7 @@ const TICK = '`';
  * integration example, while this article demonstrates the rest of the card
  * system in a few immediately readable pages.
  */
-export const STARTER_MARKDOWN = String.raw`# Md2Card：把 Markdown 笔记变成小红书图片
+export const LEGACY_STARTER_MARKDOWN = String.raw`# Md2Card：把 Markdown 笔记变成小红书图片
 
 > **纯前端、本地处理、预览即导出。** 这是一篇首次打开工作台就能完整阅读的产品演示：不需要上传文件，也不需要先授予图片目录权限。
 
@@ -98,3 +98,160 @@ ${FENCE}
 
 最后，试试切换画布比例、主题和密度。只有当自己的笔记出现长公式、宽表格或特殊封面需求时，才需要继续展开细项设置。所有文字、图片、排版和导出文件都留在当前浏览器中。
 `;
+
+/**
+ * 上一版首屏样稿（2026-11-08 的宣传版），只用于识别未编辑过的旧草稿、不再产出。
+ */
+export const PROMO_V1_MARKDOWN = String.raw`# 把一篇笔记，写成能直接发出去的样子
+
+> 小红书、公众号、抖音，三个平台都叫「徐塔迪」。这篇默认示例可以直接改成你自己的第一篇。
+
+我是徐塔迪。日常三件事：把看到的东西想明白、写下来、发出去。前两件靠习惯，最后一件曾经最耗时间——排版调半天，发出去还是被裁成两截。
+
+后来我把这段流程收成一个只在本机运行的小工作台：左边写 Markdown，右边就是最终要发的那张图。
+
+## 01 · 从草稿到成图，只要三步
+
+1. 左边直接写，或把已有的 ${TICK}.md${TICK} 拖进来；
+2. 右边自动分页，一页就是一张竖版卡片；
+3. 点右上角「下载图片…」，拿到一整个 PNG 压缩包。
+
+不用注册、不用上传。文章、图片和排版设置都留在这台电脑里——写作者的草稿不该先经过别人的服务器。
+
+<!-- md2card:break -->
+
+## 02 · 小红书能不能发，看分页好不好看
+
+一页只放一张图，所以分页几乎决定了成品的完成度。这里的规则写得很死：
+
+| 你可能担心的 | 它会怎么做 |
+| --- | --- |
+| 段落被拦腰截断 | 整段移到下一页，不在句子中间切 |
+| 表格断在半行 | 按行续页，并重复表头 |
+| 标题孤零零掉在页尾 | H2、H3 各有自己的页尾安全区 |
+| 代码块看不全 | 按源码行续页，不裁切 |
+
+尺寸两档：标准发布 1080 × 1440，高清原图 2160 × 2880；换成 2:3 时自动变成 1620 与 3240。
+
+<!-- md2card:break -->
+
+## 03 · 技术内容不该向排版让步
+
+写代码笔记、贴论文片段时，公式和代码往往最先被牺牲。这里它们各有字号和缩放，不必为了塞进一页就把正文一起缩小。
+
+$$
+\mathrm{SNR}=10\log_{10}\left(\frac{P_s}{P_n}\right)
+$$
+
+行内也照常：${TICK}npx vite build${TICK}、$\alpha=0.05$、还有 English terms，都能和中文排在同一行里。
+
+${FENCE}ts
+// 一页 3:4 的卡片，高度是算出来的，不是猜的
+const width = 1080;
+const height = width * (4 / 3); // 1440
+${FENCE}
+
+<!-- md2card:break -->
+
+## 04 · 调好的排版，可以存下来
+
+主题、字号、行距、留白、作者栏、页码位置都在左侧「排版设置」里，改一处右边立刻同步。调好一次，用「导出当前配置」存成一个小文件，换电脑再导回来，一字不差。
+
+> 我的顺序：先定主题和字号，再调留白，最后才碰行距。反着调只会越调越乱。
+
+<!-- md2card:break -->
+
+## 05 · 想看看它被用成什么样
+
+- 小红书：**徐塔迪**，长文拆成卡片，一条笔记九张图；
+- 公众号：**徐塔迪**，同一篇稿子换个尺寸继续用；
+- 抖音：**徐塔迪**，图文和口播脚本，都从这类笔记里长出来。
+
+三个平台都是这个名字，搜一下就能找到我。如果你也卡在「写完了发不出去」这一步，欢迎来聊。
+`;
+
+/**
+ * Current first-run article: 徐塔迪's own opening line, followed by a
+ * publish-ready piece that doubles as a feature demo (headings, list, table,
+ * formula, code, quote, manual page breaks). Still image-free so it never
+ * asks for file access. The four intro lines use CommonMark hard breaks so
+ * they read as separate lines instead of one wrapped paragraph.
+ */
+export const STARTER_MARKDOWN = String.raw`# 把一篇笔记，写成能直接发出去的样子
+
+> 我是徐塔迪，一个写小说的工程师。\
+> 全平台同名。\
+> 我会继续在这里聊 AI、科技，赚钱，还有这些新东西到底怎么用。\
+> 如果你也对这些感兴趣，欢迎关注我。
+
+日常三件事：把看到的东西想明白、写下来、发出去。最后一件最耗时间——排版调半天，发出去还被裁成两截，所以我把它收成了这个小工作台：左边写 Markdown，右边就是最终要发的那张图。
+
+## 01 · 从草稿到成图，只要三步
+
+1. 左边直接写，或把已有的 ${TICK}.md${TICK} 拖进来；
+2. 右边自动分页，一页就是一张竖版卡片；
+3. 点右上角「下载图片…」，拿到一整个 PNG 压缩包。
+
+不用注册、不用上传。文章、图片和排版设置都留在这台电脑里——写作者的草稿不该先经过别人的服务器。
+
+<!-- md2card:break -->
+
+## 02 · 小红书能不能发，看分页好不好看
+
+一页只放一张图，所以分页几乎决定了成品的完成度。这里的规则写得很死：
+
+| 你可能担心的 | 它会怎么做 |
+| --- | --- |
+| 段落被拦腰截断 | 整段移到下一页，不在句子中间切 |
+| 表格断在半行 | 按行续页，并重复表头 |
+| 标题孤零零掉在页尾 | H2、H3 各有自己的页尾安全区 |
+| 代码块看不全 | 按源码行续页，不裁切 |
+
+尺寸两档：标准发布 1080 × 1440，高清原图 2160 × 2880；换成 2:3 时自动变成 1620 与 3240。
+
+<!-- md2card:break -->
+
+## 03 · 技术内容不该向排版让步
+
+写代码笔记、贴论文片段时，公式和代码往往最先被牺牲。这里它们各有字号和缩放，不必为了塞进一页就把正文一起缩小。
+
+$$
+\mathrm{SNR}=10\log_{10}\left(\frac{P_s}{P_n}\right)
+$$
+
+行内也照常：${TICK}npx vite build${TICK}、$\alpha=0.05$、还有 English terms，都能和中文排在同一行里。
+
+${FENCE}ts
+// 一页 3:4 的卡片，高度是算出来的，不是猜的
+const width = 1080;
+const height = width * (4 / 3); // 1440
+${FENCE}
+
+<!-- md2card:break -->
+
+## 04 · 调好的排版，可以存下来
+
+主题、字号、行距、留白、作者栏、页码位置都在左侧「排版设置」里，改一处右边立刻同步。调好一次，用「导出当前配置」存成一个小文件，换电脑再导回来，一字不差。
+
+> 我的顺序：先定主题和字号，再调留白，最后才碰行距。反着调只会越调越乱。
+
+<!-- md2card:break -->
+
+## 05 · 想看看它被用成什么样
+
+- 小红书：**徐塔迪**，长文拆成卡片，一条笔记九张图；
+- 公众号：**徐塔迪**，同一篇稿子换个尺寸继续用；
+- 抖音：**徐塔迪**，图文和口播脚本，都从这类笔记里长出来。
+
+如果你也卡在「写完了发不出去」这一步，欢迎来聊。
+`;
+
+/** 极简版旧示例（上游原版 + 两次改名的个人版），只用于识别、不再产出。 */
+const OLDER_PERSONALIZED_MARKDOWN = LEGACY_STARTER_MARKDOWN.replaceAll('Md2Card', '徐塔迪 MD2CARD');
+const PREVIOUS_STARTER_MARKDOWN = LEGACY_STARTER_MARKDOWN.replaceAll('Md2Card', 'XUTadiMD2card');
+const KNOWN_BUILT_IN_EXAMPLES = [LEGACY_STARTER_MARKDOWN, OLDER_PERSONALIZED_MARKDOWN, PREVIOUS_STARTER_MARKDOWN, PROMO_V1_MARKDOWN];
+
+/** Upgrade only the untouched built-in example; never rewrite an author's draft. */
+export function upgradeStarterMarkdown(markdown: string): string {
+  return KNOWN_BUILT_IN_EXAMPLES.includes(markdown) ? STARTER_MARKDOWN : markdown;
+}

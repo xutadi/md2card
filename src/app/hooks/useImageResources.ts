@@ -575,6 +575,18 @@ export function useImageResources({
     }
   };
 
+  const importImagesForInsertion = (files: FileList): string[] => {
+    const images = Array.from(files).filter(isImageFile).map(file => {
+      const token = Array.from(crypto.getRandomValues(new Uint8Array(12)), byte =>
+        byte.toString(16).padStart(2, "0"),
+      ).join("");
+      const path = `images/inserted-${token}`;
+      return { id: `image-${path}`, name: file.name, paths: [path], blob: file };
+    });
+    addLocalImageRecords(images, `已插入 ${images.length} 张本地图片。`);
+    return images.map(image => image.paths[0]);
+  };
+
   const clearImageBindingOverride = (reference: string) => {
     const key = normalizeImagePath(reference);
     setImageBindingOverrides((previous) => {
@@ -722,6 +734,7 @@ export function useImageResources({
     imageReferences,
     imageUsageCount,
     importCurrentReferenceFolder,
+    importImagesForInsertion,
     importMarkdownAssetFolder,
     localImageReferences,
     localImageId,

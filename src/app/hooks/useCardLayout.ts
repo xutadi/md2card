@@ -23,25 +23,28 @@ export function useCardLayout({
   const article = useMemo(() => parseMarkdown(markdown), [markdown]);
   const inferredTitle =
     article.title.trim() || filenameStem(sourceFileName) || "未命名笔记";
-  const articleName = titleOverride.trim() || inferredTitle;
-  const titleSource = article.title.trim()
-    ? "Markdown 首个 H1"
-    : sourceFileName
-      ? "导入文件名"
-      : "默认名称";
-  const cover = useMemo<PageCover | undefined>(
-    () =>
-      config.coverMode === "none"
-        ? undefined
-        : {
-            id: "md2card-cover",
-            mode: config.coverMode,
-            title: articleName,
-            kicker: config.coverKicker.trim(),
-            subtitle: config.coverSubtitle.trim(),
-          },
-    [articleName, config.coverKicker, config.coverMode, config.coverSubtitle],
-  );
+  const manualTitle = titleOverride.trim();
+  const articleName = manualTitle || inferredTitle;
+  const titleSource = manualTitle
+    ? "手动填写，显示在第一张卡片"
+    : article.title.trim()
+      ? "Markdown 首个 H1"
+      : sourceFileName
+        ? "导入文件名"
+        : "默认名称";
+  const cover = useMemo<PageCover | undefined>(() => {
+    if (config.coverMode === "none") {
+      if (!manualTitle) return undefined;
+      return { id: "md2card-cover", mode: "integrated", title: manualTitle, plain: true };
+    }
+    return {
+      id: "md2card-cover",
+      mode: config.coverMode,
+      title: articleName,
+      kicker: config.coverKicker.trim(),
+      subtitle: config.coverSubtitle.trim(),
+    };
+  }, [manualTitle, articleName, config.coverKicker, config.coverMode, config.coverSubtitle]);
   const pagePlan = useMemo(
     () => createPagePlan(article, config, measurements, cover),
     [article, config, measurements, cover],

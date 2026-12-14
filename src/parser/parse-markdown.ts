@@ -2,10 +2,12 @@ import { unified } from 'unified';
 import remarkParse from 'remark-parse';
 import remarkGfm from 'remark-gfm';
 import remarkMath from 'remark-math';
+import { readInlineStyle, type InlineStyle } from '../domain/inline-style';
 import type { ArticleDocument, Block, Diagnostic, Inline } from '../domain/document';
 
 type MdNode = {
   type: string;
+  position?: { start: { line: number; offset?: number }; end: { line: number; offset?: number } };
   value?: string;
   children?: MdNode[];
   depth?: number;
@@ -67,30 +69,51 @@ const CAPTION_PARAGRAPH = /^(?:图|表)\s*[0-9０-９一二三四五六七八九
 
 function toInline(nodes: MdNode[] | undefined): Inline[] {
   if (!nodes) return [];
-  return nodes.flatMap((node): Inline[] => {
-    switch (node.type) {
-      case 'text':
-        return [{ kind: 'text', value: (node.value ?? '').replace(/\u200b/g, '') }];
-      case 'strong':
-        return [{ kind: 'strong', children: toInline(node.children) }];
-      case 'emphasis':
-        return [{ kind: 'emphasis', children: toInline(node.children) }];
-      case 'delete':
-        return [{ kind: 'delete', children: toInline(node.children) }];
-      case 'link':
-        return [{ kind: 'link', url: node.url ?? '#', children: toInline(node.children) }];
-      case 'inlineCode':
-        return [{ kind: 'inlineCode', value: node.value ?? '' }];
-      case 'inlineMath':
-        return [{ kind: 'inlineMath', value: node.value ?? '' }];
-      case 'break':
-        return [{ kind: 'break' }];
-      case 'image':
-        return [{ kind: 'text', value: `[图片：${node.value ?? '请通过资源面板导入'}]` }];
-      default:
-        return toInline(node.children);
+  const stack: { children: Inline[]; style?: InlineStyle }[] = [{ children: [] }];
+  for (const node of nodes) {
+    const frame = stack[stack.length - 1];
+    if (node.type === 'html') {
+      const style = readInlineStyle(node.value ?? '');
+      if (style) stack.push({ children: [], style });
+      else if (node.value === '</span>' && frame.style) {
+        stack.pop();
+        stack[stack.length - 1].children.push({ kind: 'styled', style: frame.style, children: frame.children });
+      }
+      continue;
     }
-  });
+    frame.children.push(...convertInline(node));
+  }
+  // Unclosed formatting must not hide the remaining text.
+  while (stack.length > 1) {
+    const frame = stack.pop()!;
+    stack[stack.length - 1].children.push(...frame.children);
+  }
+  return stack[0].children;
+}
+
+function convertInline(node: MdNode): Inline[] {
+  switch (node.type) {
+    case 'text':
+      return [{ kind: 'text', value: (node.value ?? '').replace(/\u200b/g, '') }];
+    case 'strong':
+      return [{ kind: 'strong', children: toInline(node.children) }];
+    case 'emphasis':
+      return [{ kind: 'emphasis', children: toInline(node.children) }];
+    case 'delete':
+      return [{ kind: 'delete', children: toInline(node.children) }];
+    case 'link':
+      return [{ kind: 'link', url: node.url ?? '#', children: toInline(node.children) }];
+    case 'inlineCode':
+      return [{ kind: 'inlineCode', value: node.value ?? '' }];
+    case 'inlineMath':
+      return [{ kind: 'inlineMath', value: node.value ?? '' }];
+    case 'break':
+      return [{ kind: 'break' }];
+    case 'image':
+      return [{ kind: 'text', value: `[图片：${node.value ?? '请通过资源面板导入'}]` }];
+    default:
+      return toInline(node.children);
+  }
 }
 
 function toBlock(node: MdNode, index: number, diagnostics: Diagnostic[], suffix = ''): Block | null {
@@ -98,19 +121,8 @@ function toBlock(node: MdNode, index: number, diagnostics: Diagnostic[], suffix 
   switch (node.type) {
     case 'heading':
       return { id, kind: 'heading', depth: node.depth ?? 2, children: toInline(node.children) };
-    case 'paragraph': {
-      const onlyChild = node.children?.length === 1 ? node.children[0] : undefined;
-      if (onlyChild?.type === 'image') {
-        return {
-          id,
-          kind: 'image',
-          url: onlyChild.url ?? '',
-          alt: onlyChild.alt ?? '',
-          caption: onlyChild.title ?? undefined,
-        };
-      }
+    case 'paragraph':
       return { id, kind: 'paragraph', children: toInline(node.children) };
-    }
     case 'code':
       return { id, kind: 'code', value: node.value ?? '', language: node.lang ?? 'text' };
     case 'math':
@@ -123,15 +135,13 @@ function toBlock(node: MdNode, index: number, diagnostics: Diagnostic[], suffix 
       return null;
     case 'blockquote': {
       const children = (node.children ?? [])
-        .map((child, childIndex) => toBlock(child, index, diagnostics, `-quote-${childIndex}`))
-        .filter((child): child is Block => child !== null);
+        .flatMap((child, childIndex) => toBlocks(child, index, diagnostics, `${suffix}-quote-${childIndex}`));
       return { id, kind: 'blockquote', children };
     }
     case 'list': {
       const items = (node.children ?? []).map((item, itemIndex) =>
         (item.children ?? [])
-          .map((child, childIndex) => toBlock(child, index, diagnostics, `-item-${itemIndex}-${childIndex}`))
-          .filter((child): child is Block => child !== null),
+          .flatMap((child, childIndex) => toBlocks(child, index, diagnostics, `${suffix}-item-${itemIndex}-${childIndex}`)),
       );
       return { id, kind: 'list', ordered: Boolean(node.ordered), start: node.start ?? 1, items };
     }
@@ -157,6 +167,44 @@ function toBlock(node: MdNode, index: number, diagnostics: Diagnostic[], suffix 
       }
       return null;
   }
+}
+
+function toBlocks(node: MdNode, index: number, diagnostics: Diagnostic[], suffix = ''): Block[] {
+  const children = node.children ?? [];
+  if (node.type !== 'paragraph' || !children.some(child => child.type === 'image')) {
+    const block = toBlock(node, index, diagnostics, suffix);
+    return block ? [block] : [];
+  }
+
+  // Pasted or previously saved drafts can place images directly between words.
+  // Give each image its own layout block without rewriting the draft.
+  const blocks: Block[] = [];
+  let textNodes: MdNode[] = [];
+  const nextId = () => nodeId(index, blocks.length ? `${suffix}-part-${blocks.length}` : suffix);
+  function flushText() {
+    const inlines = toInline(textNodes);
+    if (inlines.some(inline => inline.kind !== 'break' && (inline.kind !== 'text' || inline.value.trim()))) {
+      blocks.push({ id: nextId(), kind: 'paragraph', children: inlines });
+    }
+    textNodes = [];
+  }
+
+  for (const child of children) {
+    if (child.type !== 'image') {
+      textNodes.push(child);
+      continue;
+    }
+    flushText();
+    blocks.push({
+      id: nextId(),
+      kind: 'image',
+      url: child.url ?? '',
+      alt: child.alt ?? '',
+      caption: child.title ?? undefined,
+    });
+  }
+  flushText();
+  return blocks;
 }
 
 export function inlineText(nodes: Inline[]): string {
@@ -199,8 +247,7 @@ export function parseMarkdown(markdown: string): ArticleDocument {
   try {
     const tree = processor.parse(normalizeMathDelimiters(markdown)) as unknown as MdNode;
     const parsed = (tree.children ?? [])
-      .map((node, index) => toBlock(node, index, diagnostics))
-      .filter((node): node is Block => node !== null);
+      .flatMap((node, index) => toBlocks(node, index, diagnostics));
 
     let title = '';
     const first = parsed[0];
@@ -217,4 +264,77 @@ export function parseMarkdown(markdown: string): ArticleDocument {
       diagnostics: [{ level: 'error', message: error instanceof Error ? error.message : 'Markdown 解析失败。' }],
     };
   }
+}
+
+
+const NUMBERED_SECTION = /^(?:[0-9０-９]{1,2}(?:[、．）)]\s*|\.\s+)|[（(][0-9０-９]{1,2}[）)]\s*)(\S.*)$/u;
+const CHINESE_SECTION = /^(?:[一二三四五六七八九十]{1,3}(?:[、．.：:）)｜|]\s*|\s+|$)|[（(][一二三四五六七八九十]{1,3}[）)]\s*)(.*)$/u;
+
+function isNumberedSection(line: string): boolean {
+  return NUMBERED_SECTION.test(line) || CHINESE_SECTION.test(line);
+}
+
+
+export function recognizeNumberedHeadings(markdown: string): { markdown: string; count: number } {
+  const tree = processor.parse(markdown) as MdNode;
+  const protectedLines = new Set<number>();
+  const protectedBlocks = new Set(['code', 'html', 'heading', 'table', 'math', 'blockquote']);
+
+  function protect(node: MdNode) {
+    if (protectedBlocks.has(node.type) && node.position) {
+      for (let line = node.position.start.line; line <= node.position.end.line; line++) {
+        protectedLines.add(line - 1);
+      }
+      return;
+    }
+    node.children?.forEach(protect);
+  }
+
+  tree.children?.forEach(protect);
+  const lines = markdown.split(/(?<=\n)/);
+  let count = 0;
+  let previousNonempty = '';
+
+  const formatted = lines.map((line, index) => {
+    const previous = previousNonempty;
+    const current = line.trimEnd();
+    if (current.trim()) previousNonempty = current;
+    const chinese = CHINESE_SECTION.exec(current);
+    const match = chinese ?? NUMBERED_SECTION.exec(current);
+    if (!match || protectedLines.has(index)) return line;
+    if (!chinese && lines[index - 1]?.trim()) return line;
+    // A short section label needs prose underneath. Adjacent numbered entries
+    // are treated as a list, including lists separated by blank lines.
+    if (Array.from(match[1]).length > 36 || /[。！？；.!?]$/u.test(match[1])) return line;
+    if (isNumberedSection(previous)) return line;
+    let next = index + 1;
+    while (next < lines.length && !lines[next].trim()) next++;
+    const body = lines[next]?.trimEnd();
+    if (!body || protectedLines.has(next) || isNumberedSection(body) ||
+        /^(?:\s|[#>|<]|[-+*]\s|!\[|\$\$|---)/.test(body)) return line;
+    count++;
+    return '### ' + line;
+  });
+
+  return { markdown: formatted.join(''), count };
+}
+
+/** Remove actual Markdown image references while preserving surrounding source. */
+export function removeImageFromMarkdown(markdown: string, url: string): string {
+  const ranges: { start: number; end: number }[] = [];
+  function visit(node: MdNode) {
+    const start = node.position?.start.offset;
+    const end = node.position?.end.offset;
+    if (node.type === 'image' && node.url === url && start !== undefined && end !== undefined) {
+      const lineStart = start === 0 ? 0 : markdown.lastIndexOf('\n', start - 1) + 1;
+      const nextBreak = markdown.indexOf('\n', end);
+      const lineEnd = nextBreak === -1 ? markdown.length : nextBreak;
+      const standalone = !markdown.slice(lineStart, start).trim() && !markdown.slice(end, lineEnd).trim();
+      ranges.push(standalone ? { start: lineStart, end: nextBreak === -1 ? lineEnd : lineEnd + 1 } : { start, end });
+      return;
+    }
+    node.children?.forEach(visit);
+  }
+  visit(processor.parse(markdown) as MdNode);
+  return ranges.reverse().reduce((text, range) => text.slice(0, range.start) + text.slice(range.end), markdown);
 }

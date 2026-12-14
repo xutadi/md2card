@@ -41,12 +41,12 @@ async function readFromDatabase(name: string): Promise<Draft | undefined> {
   });
 }
 
-export async function readDraft(): Promise<Draft | undefined> {
-  return readFromDatabase(DB_NAME);
+export async function readDraft(databaseName = DB_NAME): Promise<Draft | undefined> {
+  return readFromDatabase(databaseName);
 }
 
-export async function saveDraft(draft: Draft): Promise<void> {
-  const db = await database(DB_NAME);
+export async function saveDraft(draft: Draft, databaseName = DB_NAME): Promise<void> {
+  const db = await database(databaseName);
   await new Promise<void>((resolve, reject) => {
     const request = db.transaction(STORE, 'readwrite').objectStore(STORE).put(draft, KEY);
     request.onsuccess = () => resolve();

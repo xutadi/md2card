@@ -1,7 +1,8 @@
-export type SettingsCategory = "theme" | "canvas" | "layout" | "content";
+export type SettingsCategory = "reading" | "theme" | "canvas" | "layout" | "content";
 
 const categories: Array<{ id: SettingsCategory; label: string }> = [
   { id: "theme", label: "主题" },
+  { id: "reading", label: "阅读微调" },
   { id: "canvas", label: "画布" },
   { id: "layout", label: "排版" },
   { id: "content", label: "内容" },

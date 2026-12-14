@@ -1,6 +1,8 @@
 import type { PageCover } from '../domain/document';
 
 export function CardCover({ cover }: { cover: PageCover }) {
+  if (cover.plain) return <h1 class="card-article-title">{cover.title}</h1>;
+
   const titleSize = cover.title.length > 42 ? 'cover-title-xlong' : cover.title.length > 26 ? 'cover-title-long' : '';
   return (
     <section class={`card-cover cover-${cover.mode} ${titleSize}`}>

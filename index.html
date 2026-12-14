@@ -15,7 +15,7 @@
       content="Md2Card 是纯前端 Markdown 转小红书图片工具：将日常笔记在浏览器本地排版、预览并导出 PNG ZIP。"
     />
     <meta name="robots" content="index, follow" />
-    <link rel="canonical" href="https://haodongcui.github.io/md2card/" />
+    <link rel="canonical" href="https://xutadi.github.io/md2card/" />
     <meta property="og:type" content="website" />
     <meta property="og:locale" content="zh_CN" />
     <meta property="og:site_name" content="Md2Card" />
@@ -24,8 +24,8 @@
       property="og:description"
       content="将日常 Markdown 笔记整理为可直接发布的小红书图片；全程在浏览器本地完成。"
     />
-    <meta property="og:url" content="https://haodongcui.github.io/md2card/" />
-    <meta property="og:image" content="https://haodongcui.github.io/md2card/og-cover.png?v=2" />
+    <meta property="og:url" content="https://xutadi.github.io/md2card/" />
+    <meta property="og:image" content="https://xutadi.github.io/md2card/og-cover.png?v=2" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <meta property="og:image:alt" content="Md2Card 将 Markdown 笔记转为小红书图片卡片" />
@@ -35,7 +35,7 @@
       name="twitter:description"
       content="在浏览器本地将 Markdown 笔记排版为小红书图片并导出 PNG ZIP。"
     />
-    <meta name="twitter:image" content="https://haodongcui.github.io/md2card/og-cover.png?v=2" />
+    <meta name="twitter:image" content="https://xutadi.github.io/md2card/og-cover.png?v=2" />
     <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
     <title>Md2Card · Markdown 转小红书图片</title>
   </head>
@@ -163,13 +163,23 @@
         <div class="section-heading">
           <p class="site-eyebrow">CARD THEMES</p>
           <h2>不是换一层底色，而是换一套阅读语言</h2>
-          <p>主题同步作用于封面、标题、表格、代码、引用、图片与页码，形成完整且可读的视觉系统。</p>
+          <p>两套主题，两种语气：极简长文负责安静耐读，科技信息负责冷峻清晰。主题同步作用于封面、标题、表格、代码、引用、图片与页码，形成完整且可读的视觉系统。</p>
         </div>
         <div class="theme-preview-grid" aria-label="卡片主题">
-          <article class="theme-preview theme-preview-minimal"><span>纯净排版</span><strong>正式、清晰</strong></article>
-          <article class="theme-preview theme-preview-research"><span>雾蓝实验室</span><strong>精确、科研</strong></article>
-          <article class="theme-preview theme-preview-editorial"><span>柔光浅紫</span><strong>现代、克制</strong></article>
-          <article class="theme-preview theme-preview-notebook"><span>雾松笔记</span><strong>清透、轻松</strong></article>
+          <article class="theme-preview theme-preview-reading">
+            <span>极简长文</span>
+            <div>
+              <strong>安静、耐读</strong>
+              <p class="theme-preview-note">米白纸面 · 宋体正文 · 不用封面</p>
+            </div>
+          </article>
+          <article class="theme-preview theme-preview-xutadi">
+            <span>徐塔迪 · 科技信息</span>
+            <div>
+              <strong>墨绿、理性</strong>
+              <p class="theme-preview-note">墨绿标题 · 低饱和橙点缀</p>
+            </div>
+          </article>
         </div>
       </section>
 
@@ -247,12 +257,12 @@
         "@context": "https://schema.org",
         "@type": "WebApplication",
         "name": "Md2Card",
-        "url": "https://haodongcui.github.io/md2card/",
+        "url": "https://xutadi.github.io/md2card/",
         "description": "在浏览器本地将 Markdown 笔记排版为小红书图片卡片，并导出 PNG ZIP。",
         "applicationCategory": "UtilitiesApplication",
         "operatingSystem": "Web",
         "inLanguage": "zh-CN",
-        "image": "https://haodongcui.github.io/md2card/og-cover.png",
+        "image": "https://xutadi.github.io/md2card/og-cover.png",
         "offers": { "@type": "Offer", "price": "0", "priceCurrency": "CNY" },
         "featureList": ["Markdown 导入", "自动分页", "公式与表格", "本地图片自动匹配", "浏览器端 PNG ZIP 导出"]
       }

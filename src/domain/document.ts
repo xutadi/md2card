@@ -1,5 +1,8 @@
+import type { InlineStyle } from './inline-style';
+
 export type Inline =
   | { kind: 'text'; value: string }
+  | { kind: 'styled'; style: InlineStyle; children: Inline[] }
   | { kind: 'strong'; children: Inline[] }
   | { kind: 'emphasis'; children: Inline[] }
   | { kind: 'delete'; children: Inline[] }
@@ -34,7 +37,47 @@ export interface ArticleDocument {
 
 export type Density = 'relaxed' | 'balanced' | 'compact' | 'custom';
 export type CanvasRatio = '3:4' | '2:3';
-export type CardTheme = 'minimal' | 'editorial' | 'notebook' | 'research';
+export type CardTheme = 'reading' | 'xutadi-tech';
+
+/** 目前开放的两套卡片主题；顺序即设置面板中的显示顺序。 */
+export const CARD_THEMES: readonly CardTheme[] = ['reading', 'xutadi-tech'];
+export const DEFAULT_CARD_THEME: CardTheme = 'reading';
+
+/**
+ * 已下线的主题统一回落到「极简长文」。
+ * 旧草稿、旧配置文件、旧主题别名都从这里过一遍，保证打开时不会出现无样式的裸排版。
+ */
+export const RETIRED_THEMES: Record<string, CardTheme> = {
+  minimal: 'reading',
+  editorial: 'reading',
+  notebook: 'reading',
+  research: 'reading',
+  paper: 'reading',
+  ink: 'reading',
+  mono: 'reading',
+  apricot: 'reading',
+  obsidian: 'reading',
+  sage: 'reading',
+  blueprint: 'reading',
+};
+
+/** 已下线主题的中文名，用于导入旧配置文件时给出人类可读的提示。 */
+export const RETIRED_THEME_NAMES: Record<string, string> = {
+  minimal: '纯净排版',
+  editorial: '柔光浅紫',
+  notebook: '雾松笔记',
+  research: '雾蓝实验室',
+};
+
+export function isCardTheme(value: unknown): value is CardTheme {
+  return typeof value === 'string' && (CARD_THEMES as readonly string[]).includes(value);
+}
+
+/** 已下线主题与旧别名都换算成现役主题；无法识别时回落到默认主题。 */
+export function resolveCardTheme(value: unknown): CardTheme {
+  if (isCardTheme(value)) return value;
+  return (typeof value === 'string' ? RETIRED_THEMES[value] : undefined) ?? DEFAULT_CARD_THEME;
+}
 export type CodeBlockAppearance = 'theme' | 'macos';
 export type CoverMode = 'none' | 'integrated' | 'standalone';
 
@@ -42,11 +85,32 @@ export interface PageCover {
   id: string;
   mode: Exclude<CoverMode, 'none'>;
   title: string;
+  plain?: boolean;
   kicker?: string;
   subtitle?: string;
 }
 
 export interface LayoutConfig {
+  bodyFont: 'original' | 'serif' | 'sans';
+  headingFontSize: number;
+  headingWeight: number;
+  headingAfterSpacing: number;
+  textColor: string;
+  backgroundColor: string;
+  imageWidthPercent: number;
+  imageSpacing: number;
+  imageFit: 'contain' | 'cover';
+  showAuthor: boolean;
+  authorName: string;
+  showAvatar: boolean;
+  authorAvatar: string;
+  avatarSize: number;
+  avatarZoom: number;
+  avatarPositionX: number;
+  avatarPositionY: number;
+  cornerLabel: string;
+  authorDate: string;
+  pageNumberPosition: 'top' | 'bottom';
   ratio: CanvasRatio;
   density: Density;
   bodyFontSize: number;
@@ -74,6 +138,12 @@ export interface LayoutConfig {
 }
 
 export const DEFAULT_CONFIG: LayoutConfig = {
+  bodyFont: 'original', headingFontSize: 0, headingWeight: 740,
+  headingAfterSpacing: 0, textColor: '', backgroundColor: '',
+  imageWidthPercent: 100, imageSpacing: 0, imageFit: 'contain',
+  showAuthor: false, authorName: '徐塔迪', showAvatar: false,
+  avatarSize: 72, avatarZoom: 100, avatarPositionX: 50, avatarPositionY: 50, cornerLabel: '',
+  authorAvatar: '', authorDate: '', pageNumberPosition: 'bottom',
   ratio: '3:4',
   density: 'balanced',
   bodyFontSize: 30,
@@ -93,7 +163,7 @@ export const DEFAULT_CONFIG: LayoutConfig = {
   cardVerticalPadding: 67,
   imageMaxHeightPercent: 53,
   showPageNumber: true,
-  cardTheme: 'minimal',
+  cardTheme: DEFAULT_CARD_THEME,
   coverMode: 'integrated',
   coverKicker: '',
   coverSubtitle: '',
@@ -134,7 +204,8 @@ export interface PageFragment {
   sourceId: string;
   block: Block;
   beforeSpacing?: number;
-  continuation?: { index: number; total: number; label: string };
+  fittedImageHeight?: number;
+  continuation?: { index: number; total: number; label?: string };
 }
 
 export interface PagePlanPage {

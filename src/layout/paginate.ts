@@ -1,9 +1,6 @@
-import type { ArticleDocument, Block, Diagnostic, LayoutConfig, PageCover, PageFragment, PagePlan, PagePlanPage } from '../domain/document';
-import { canvasHeight, cardBottomPadding } from '../domain/card-metrics';
+import type { ArticleDocument, Block, Diagnostic, Inline, LayoutConfig, PageCover, PageFragment, PagePlan, PagePlanPage } from '../domain/document';
+import { contentCapacity } from '../domain/card-metrics';
 import { inlineText } from '../parser/parse-markdown';
-
-const CONTENT_SAFETY_BUFFER = 53;
-const PAGE_NUMBER_HEIGHT = 35;
 
 const DENSITY_FACTOR: Record<LayoutConfig['density'], number> = {
   relaxed: 1.14,
@@ -11,14 +8,6 @@ const DENSITY_FACTOR: Record<LayoutConfig['density'], number> = {
   compact: 0.87,
   custom: 1,
 };
-
-function contentCapacity(config: LayoutConfig): number {
-  return canvasHeight(config.ratio)
-    - config.cardVerticalPadding
-    - cardBottomPadding(config)
-    - (config.showPageNumber ? PAGE_NUMBER_HEIGHT : 0)
-    - CONTENT_SAFETY_BUFFER;
-}
 
 function fallbackHeight(block: Block, config: LayoutConfig): number {
   const factor = config.density === 'custom'
@@ -56,25 +45,60 @@ function cloneBlock(block: Block, id: string): Block {
   return { ...block, id } as Block;
 }
 
-function splitText(text: string, maxCharacters: number): string[] {
-  if (text.length <= maxCharacters) return [text];
-  const segments = text.split(/(?<=[。！？；;.!?])\s*|(?<=，|、|：|,|:)\s*/).filter(Boolean);
-  const chunks: string[] = [];
-  let current = '';
-  for (const segment of segments) {
-    if (current && current.length + segment.length > maxCharacters) {
-      chunks.push(current);
-      current = segment;
-    } else {
-      current += segment;
+function paragraphText(nodes: Inline[]): string {
+  return nodes.map(node => 'value' in node ? node.value : 'children' in node ? paragraphText(node.children) : '\n').join('');
+}
+
+function splitInlineContent(nodes: Inline[], maxCharacters: number): Inline[][] {
+  const parts: Inline[][] = [[]];
+  let remaining = maxCharacters;
+
+  function append(node: Inline, length: number) {
+    parts[parts.length - 1].push(node);
+    remaining -= length;
+  }
+
+  function nextPart() {
+    parts.push([]);
+    remaining = maxCharacters;
+  }
+
+  function visit(node: Inline, wrap: (leaf: Inline) => Inline) {
+    if ('children' in node) {
+      node.children.forEach(child => visit(child, leaf => wrap({ ...node, children: [leaf] })));
+      return;
+    }
+    if (node.kind === 'break' || node.kind === 'inlineMath') {
+      const length = node.kind === 'break' ? 1 : Array.from(node.value).length || 1;
+      if (length > remaining && parts[parts.length - 1].length) nextPart();
+      append(wrap(node), length);
+      return;
+    }
+    const characters = Array.from(node.value);
+    for (let start = 0; start < characters.length;) {
+      if (remaining <= 0) nextPart();
+      let end = Math.min(start + remaining, characters.length);
+      let endsPart = false;
+      if (node.kind === 'text' && end < characters.length) {
+        const searchStart = Math.max(start, end - Math.floor(maxCharacters * 0.18));
+        for (const punctuation of [/[。！？；!?]/u, /[，、：,;:]|\s/u]) {
+          for (let boundary = end - 1; boundary >= searchStart; boundary--) {
+            if (!punctuation.test(characters[boundary])) continue;
+            end = boundary + 1;
+            endsPart = true;
+            break;
+          }
+          if (endsPart) break;
+        }
+      }
+      append(wrap({ ...node, value: characters.slice(start, end).join('') }), end - start);
+      if (endsPart) remaining = 0;
+      start = end;
     }
   }
-  if (current) chunks.push(current);
-  if (chunks.length > 1) return chunks;
 
-  const hardChunks: string[] = [];
-  for (let start = 0; start < text.length; start += maxCharacters) hardChunks.push(text.slice(start, start + maxCharacters));
-  return hardChunks;
+  nodes.forEach(node => visit(node, leaf => leaf));
+  return parts;
 }
 
 function splitOversizeBlock(
@@ -118,21 +142,21 @@ function splitOversizeBlock(
   }
 
   if (block.kind === 'paragraph') {
-    const text = inlineText(block.children);
-    const parts = splitText(text, Math.max(100, Math.floor((text.length * available) / blockHeight)));
+    const text = paragraphText(block.children);
+    const parts = splitInlineContent(block.children, Math.max(1, Math.floor((Array.from(text).length * available * 0.68) / blockHeight)));
     if (parts.length > 1) {
       diagnostics.push({
         level: 'warning',
-        message: '超长段落已按句子续页；续页中的复杂行内样式会降级为正文文本。',
+        message: '超长段落已断段续页。',
         blockId: block.id,
       });
       return parts.map((part, index) => {
-        const fragment = cloneBlock({ id: `${block.id}-paragraph-${index}`, kind: 'paragraph', children: [{ kind: 'text', value: part }] }, `${block.id}-paragraph-${index}`);
+        const fragment = cloneBlock({ id: `${block.id}-paragraph-${index}`, kind: 'paragraph', children: part }, `${block.id}-paragraph-${index}`);
         return {
           id: fragment.id,
           sourceId: block.id,
           block: fragment,
-          continuation: { index: index + 1, total: parts.length, label: `正文续 ${index + 1}/${parts.length}` },
+          continuation: { index: index + 1, total: parts.length },
         };
       });
     }
@@ -147,6 +171,9 @@ function splitOversizeBlock(
 }
 
 function fragmentHeight(fragment: PageFragment, config: LayoutConfig, measurements: Record<string, number>): number {
+  if (fragment.continuation && fragment.block.kind === 'paragraph') {
+    return measurements[fragment.id] ?? fallbackHeight(fragment.block, config);
+  }
   const base = measurements[fragment.id] ?? measurements[fragment.sourceId] ?? fallbackHeight(fragment.block, config);
   if (!fragment.continuation) return base;
   if (fragment.block.kind === 'code') return 78 + fragment.block.value.split('\n').length * 35;
@@ -185,7 +212,11 @@ function headingTailPercent(depth: number, config: LayoutConfig): number {
   return 0;
 }
 
-function beforeSpacingFor(block: Block, config: LayoutConfig): number {
+function beforeSpacingFor(fragment: PageFragment, previous: PageFragment | undefined, config: LayoutConfig): number {
+  const { block } = fragment;
+  if (block.kind === 'paragraph' && previous?.block.kind === 'paragraph') {
+    return previous.sourceId === fragment.sourceId ? 0 : Math.round(config.bodyFontSize * config.bodyLineHeight);
+  }
   if (block.kind === 'heading' && block.depth === 2) return config.headingH2BeforeSpacing;
   if (block.kind === 'heading' && block.depth === 3) return config.headingH3BeforeSpacing;
   return config.blockGap;
@@ -212,7 +243,7 @@ function headingClusterHeight(
   const firstIndex = nextMeaningfulIndex(fragments, headingIndex + 1);
   if (firstIndex === undefined) return reserved;
 
-  const include = (index: number) => { reserved += beforeSpacingFor(fragments[index].block, config) + heightAt(index); };
+  const include = (index: number) => { reserved += beforeSpacingFor(fragments[index], fragments[index - 1], config) + heightAt(index); };
   include(firstIndex);
   const first = fragments[firstIndex];
   const firstIsSubheading = first.block.kind === 'heading' && first.block.depth > heading.block.depth;
@@ -282,9 +313,20 @@ export function createPagePlan(
     }
     if (block.kind === 'heading' && block.depth <= 2) section = inlineText(block.children);
 
-    const height = fragmentHeight(fragment, config, measurements);
+    let height = fragmentHeight(fragment, config, measurements);
+    const originalImageHeight = block.kind === 'image' ? measurements[`${block.id}:image`] : undefined;
+    let fittedImageHeight: number | undefined;
+    // Figure padding and captions keep their measured height when the photo shrinks.
+    const fitImage = (budget: number) => {
+      if (!originalImageHeight || height <= budget) return;
+      const overhead = Math.max(0, height - originalImageHeight);
+      const target = Math.floor(budget - overhead - 2);
+      if (target < Math.max(140, originalImageHeight * 0.6)) return;
+      fittedImageHeight = target;
+      height = overhead + target;
+    };
     const pageHasContent = current.length > 0 || Boolean(currentCover);
-    let beforeSpacing = current.length ? beforeSpacingFor(block, config) : 0;
+    let beforeSpacing = current.length ? beforeSpacingFor(fragment, current.at(-1), config) : 0;
     if (block.kind === 'heading') {
       // An in-document H1 is a hard document/part boundary. The first H1 is
       // already consumed as metadata by the parser.
@@ -306,11 +348,30 @@ export function createPagePlan(
       }
     }
 
+    if (currentCover || current.some(item => item.block.kind === 'paragraph' || item.block.kind === 'heading' ||
+        item.block.kind === 'list' || item.block.kind === 'blockquote')) {
+      fitImage(capacity - used - beforeSpacing);
+    }
     if (pageHasContent && used + beforeSpacing + height > capacity) {
       flush();
       beforeSpacing = 0;
     }
-    current.push(beforeSpacing ? { ...fragment, beforeSpacing } : fragment);
+
+    const next = expanded[index + 1];
+    if (originalImageHeight && !current.length && !currentCover && next) {
+      const nextBlock = next.block;
+      const nextHeight = fragmentHeight(next, config, measurements);
+      if (nextBlock.kind === 'paragraph' || nextBlock.kind === 'list' || nextBlock.kind === 'blockquote') {
+        fitImage(capacity - beforeSpacingFor(next, fragment, config) - nextHeight);
+      } else if (nextBlock.kind === 'heading' && nextBlock.depth > 1) {
+        const headingSpace = Math.max(
+          headingClusterHeight(expanded, index + 1, config, measurements, capacity),
+          nextHeight + capacity * headingTailPercent(nextBlock.depth, config) / 100,
+        );
+        fitImage(capacity - beforeSpacingFor(next, fragment, config) - headingSpace);
+      }
+    }
+    current.push({ ...fragment, beforeSpacing: beforeSpacing || undefined, fittedImageHeight });
     used += beforeSpacing + height;
 
     if (height > capacity) {

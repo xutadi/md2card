@@ -47,6 +47,7 @@ export function ImageManagerDialog({
     requestImageBinding: (reference: string) => void;
     clearBindingOverride: (reference: string) => void;
     removeImage: (imageId: string) => void;
+    removeFromArticle: (reference: string) => void;
     clearUnusedImages: () => void;
     clearAllImages: () => void;
     getImageId: (image: LocalImage, index: number) => string;
@@ -76,6 +77,7 @@ export function ImageManagerDialog({
     requestImageBinding,
     clearBindingOverride,
     removeImage,
+    removeFromArticle,
     clearUnusedImages,
     clearAllImages,
     getImageId,
@@ -272,6 +274,14 @@ export function ImageManagerDialog({
                       )}
 
                       <footer class="image-reference-actions">
+                        <button
+                          type="button"
+                          class="secondary-button compact-button"
+                          onClick={() => removeFromArticle(url)}
+                          title="移除此图片在文章中的引用，可在编辑器撤销"
+                        >
+                          从文章删除
+                        </button>
                         <button
                           type="button"
                           class="secondary-button compact-button"

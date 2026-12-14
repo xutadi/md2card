@@ -1,4 +1,5 @@
 import { Fragment } from 'preact';
+import { useState } from 'preact/hooks';
 import katex from 'katex';
 import Prism from 'prismjs';
 import 'prismjs/components/prism-python.js';
@@ -7,6 +8,7 @@ import 'prismjs/components/prism-json.js';
 import 'prismjs/components/prism-typescript.js';
 import 'prismjs/components/prism-jsx.js';
 import 'prismjs/components/prism-tsx.js';
+import { INLINE_FONTS } from '../domain/inline-style';
 import type { Block, Inline, LayoutConfig } from '../domain/document';
 import {
   resolveImageReference,
@@ -29,6 +31,8 @@ export function InlineContent({ nodes }: { nodes: Inline[] }) {
         switch (node.kind) {
           case 'text':
             return <Fragment key={key}>{node.value}</Fragment>;
+          case 'styled':
+            return <span key={key} style={{ fontSize: node.style.size ? `${node.style.size}px` : undefined, fontFamily: node.style.font ? INLINE_FONTS[node.style.font] : undefined }}><InlineContent nodes={node.children} /></span>;
           case 'strong':
             return <strong key={key}><InlineContent nodes={node.children} /></strong>;
           case 'emphasis':
@@ -102,9 +106,11 @@ function TableBlock({ block, config }: { block: Extract<Block, { kind: 'table' }
   );
 }
 
-function ImageBlock({ block, resources }: { block: Extract<Block, { kind: 'image' }>; resources: ImageResourceIndex }) {
+function ImageBlock({ block, resources, fittedImageHeight }: { block: Extract<Block, { kind: 'image' }>; resources: ImageResourceIndex; fittedImageHeight?: number }) {
+  const [failedSource, setFailedSource] = useState('');
   const resolution = resolveImageReference(block.url, resources);
   const caption = block.caption || block.alt;
+  if (resolution.source && failedSource === resolution.source) return <div class="image-missing" role="alert">图片加载失败或文件损坏，请在管理图片中重新绑定。<code>{block.url}</code></div>;
   if (!resolution.source) {
     const message = resolution.state === 'ambiguous'
       ? '检测到多个同名或同路径候选图片。请在“管理图片”中选择“自动补齐（选择图片所在文件夹）”，然后重新选择文章根目录。'
@@ -113,7 +119,9 @@ function ImageBlock({ block, resources }: { block: Extract<Block, { kind: 'image
   }
   return (
     <figure class="image-card">
-      <img src={resolution.source} alt={block.alt || 'Markdown 图片'} />
+      <img src={resolution.source} alt={block.alt || 'Markdown 图片'}
+        style={fittedImageHeight ? { height: `${fittedImageHeight}px`, width: 'auto', maxWidth: '100%', marginInline: 'auto', objectFit: 'contain' } : undefined}
+        onError={() => setFailedSource(resolution.source || '')} />
       {caption && <figcaption>{caption}</figcaption>}
     </figure>
   );
@@ -139,7 +147,7 @@ const EMPTY_IMAGE_RESOURCES: ImageResourceIndex = {
   ambiguousPaths: new Set<string>(),
 };
 
-export function BlockView({ block, config, resources = EMPTY_IMAGE_RESOURCES, nested = false }: { block: Block; config: LayoutConfig; resources?: ImageResourceIndex; nested?: boolean }) {
+export function BlockView({ block, config, resources = EMPTY_IMAGE_RESOURCES, nested = false, fittedImageHeight }: { block: Block; config: LayoutConfig; resources?: ImageResourceIndex; nested?: boolean; fittedImageHeight?: number }) {
   const content = (() => {
     switch (block.kind) {
       case 'heading': {
@@ -159,7 +167,7 @@ export function BlockView({ block, config, resources = EMPTY_IMAGE_RESOURCES, ne
         return <div class="math-display" style={style} dangerouslySetInnerHTML={{ __html: mathHtml(block.value, true) }} />;
       }
       case 'image':
-        return <ImageBlock block={block} resources={resources} />;
+        return <ImageBlock block={block} resources={resources} fittedImageHeight={fittedImageHeight} />;
       case 'table':
         return <TableBlock block={block} config={config} />;
       case 'thematicBreak':
@@ -168,5 +176,6 @@ export function BlockView({ block, config, resources = EMPTY_IMAGE_RESOURCES, ne
         return null;
     }
   })();
-  return <div class={`content-block block-${block.kind}${nested ? ' is-nested' : ''}`}>{content}</div>;
+  const majorHeading = block.kind === 'heading' && block.depth <= 2 ? ' block-major-heading' : '';
+  return <div class={`content-block block-${block.kind}${majorHeading}${nested ? ' is-nested' : ''}`}>{content}</div>;
 }

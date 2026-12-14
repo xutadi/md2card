@@ -1,0 +1,52 @@
+/* Shared geometry: measurement, preview and export always use these rules. */
+.card-page, .measure-stage { font-family: var(--reader-font); }
+.card-page .heading, .measure-stage .heading { font-weight: var(--heading-weight); margin-bottom: 0; }
+.card-page .image-card, .measure-stage .image-card { width: var(--image-width); margin: 0 auto; }
+.card-page .image-card img, .measure-stage .image-card img { object-fit: var(--image-fit); }
+.card-page { position: relative; }
+.card-author { height: var(--author-height); flex: 0 0 var(--author-height); display: flex; align-items: flex-start; gap: 20px; padding-bottom: 28px; font-family: "PingFang SC", sans-serif; font-size: 27px; line-height: 1.5; padding-right: 0; }
+/* 分类标签跟着作者栏走：同一行、贴右端，不再单独占顶部一行。 */
+.card-author .card-corner-label { margin-left: auto; align-self: flex-start; padding: 7px 0 0 16px; max-width: 42%; font-size: 20px; line-height: 1.25; text-align: right; white-space: nowrap; }
+.card-author > div { min-width: 0; }
+.card-author time { display: block; font-size: 21px; opacity: .6; }
+/* 头像是一张烘好的圆形位图（透明边角），这里不再做裁剪、缩放或遮挡。 */
+.author-avatar { display: block; width: var(--avatar-size, 72px); height: var(--avatar-size, 72px); border-radius: 50%; flex: 0 0 var(--avatar-size, 72px); }
+.author-avatar-photo { display: block; width: 100%; height: 100%; border-radius: 50%; object-fit: cover; object-position: var(--avatar-x, 50%) var(--avatar-y, 50%); }
+.avatar-adjustments { margin: 16px 0; padding: 14px; border: 1px solid #c7cbbf; border-radius: 8px; }
+.avatar-adjust-preview { display: flex; align-items: center; gap: 16px; margin-bottom: 16px; }
+.avatar-adjust-preview .field-help { flex: 1; margin: 0; }
+.avatar-placeholder { display: grid; place-items: center; background: #e6e7df; }
+.card-top-number { height: 35px; flex: 0 0 35px; display: flex; align-items: flex-start; justify-content: flex-end; gap: 24px; font-size: 20px; line-height: 1; white-space: nowrap; }
+.card-corner-label { max-width: 70%; overflow: hidden; text-overflow: ellipsis; color: inherit; opacity: .65; font-family: "PingFang SC", sans-serif; font-weight: 500; }
+.theme-reading, .theme-xutadi-tech { --theme-surface: #fafaf6; --theme-on-surface: #222420; --theme-primary: #254638; --theme-primary-container: #eceee7; --theme-on-primary-container: #254638; }
+.card-page.theme-reading, .card-page.theme-xutadi-tech { background: var(--theme-surface); background-image: none; box-shadow: none; }
+.theme-reading .heading { color: var(--theme-on-surface); border: 0; padding: 0; letter-spacing: 0; }
+.theme-reading .heading::after, .theme-reading .heading::before { display: none; }
+.theme-reading .image-card, .theme-xutadi-tech .image-card { padding: 0; border: 0; border-radius: 0; background: transparent; }
+.theme-reading .image-card img, .theme-xutadi-tech .image-card img { border-radius: 0; background: transparent; }
+.theme-reading .image-card figcaption, .theme-xutadi-tech .image-card figcaption { border: 0; padding: 0; }
+.theme-reading .card-footer, .theme-xutadi-tech .card-footer { border: 0; }
+/* 引用块不再叠一层灰白底色，直接沿用卡片米白纸面，避免与纸张底色混出偏冷的白。 */
+.theme-reading blockquote, .theme-xutadi-tech blockquote { background: transparent; }
+.theme-reading .page-number { color: #777b72; font-weight: 400; }
+.theme-xutadi-tech .heading { color: #254638; }
+.theme-xutadi-tech .heading.depth-2::after { background: #b88055; }
+.theme-xutadi-tech .content-block a { color: #a66f46; }
+.card-theme-option.theme-reading .card-theme-swatch { background: #fafaf6; }
+.card-theme-option.theme-xutadi-tech .card-theme-swatch { background: linear-gradient(120deg,#fafaf6 65%,#254638 65%); }
+
+/* Inline color choices work for all six themes. */
+.card-page, .measure-stage { color: var(--theme-on-surface); }
+.card-page { background-color: var(--theme-surface); }
+.settings-category-content select, .settings-category-content input[type="text"], .settings-category-content input[type="date"] { width: 100%; min-height: 36px; padding: 6px 9px; border: 1px solid #ccc; border-radius: 6px; color: inherit; background: transparent; }
+.settings-category-content details { margin: 20px 0; }
+.settings-category-content summary { cursor: pointer; margin-bottom: 15px; }
+.checkbox-label { display: flex; align-items: center; gap: 8px; margin: 14px 0; }
+
+.card-page .block-heading, .measure-stage .block-heading { padding-bottom: var(--heading-after); }
+.card-page .block-image, .measure-stage .block-image { padding-top: var(--image-spacing); padding-bottom: var(--image-spacing); }
+
+.card-page .block-major-heading,
+.measure-stage .block-major-heading {
+  padding-bottom: calc(var(--heading-after, 0px) + 24px);
+}

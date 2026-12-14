@@ -4,8 +4,8 @@ import {
   useState,
 } from "preact/hooks";
 import type { LayoutConfig } from "../domain/document";
-import { DEFAULT_CONFIG, DENSITY_PRESETS } from "../domain/document";
-import { STARTER_MARKDOWN } from "../data/starter-markdown";
+import { DENSITY_PRESETS } from "../domain/document";
+import { STARTER_MARKDOWN, upgradeStarterMarkdown } from "../data/starter-markdown";
 import { MeasureStage } from "../renderer/MeasureStage";
 import {
   MobileWorkspaceTabs,
@@ -20,6 +20,8 @@ import { PreviewPane } from "./components/PreviewPane";
 import { useDraftPersistence } from "./hooks/useDraftPersistence";
 import { useCardLayout } from "./hooks/useCardLayout";
 import { useExportWorkflow } from "./hooks/useExportWorkflow";
+import { removeImageFromMarkdown } from "../parser/parse-markdown";
+import { useMarkdownHistory } from "./hooks/useMarkdownHistory";
 import { useImageResources } from "./hooks/useImageResources";
 import { usePreviewWorkspace } from "./hooks/usePreviewWorkspace";
 import { useUiTheme } from "./hooks/useUiTheme";
@@ -33,28 +35,8 @@ import { LayoutSettings } from "./components/settings/LayoutSettings";
 import { ThemeSettings } from "./components/settings/ThemeSettings";
 import { WorkspaceHeader } from "./components/WorkspaceHeader";
 
-function normalizeCardTheme(value: unknown): LayoutConfig["cardTheme"] {
-  if (
-    value === "minimal" ||
-    value === "editorial" ||
-    value === "notebook" ||
-    value === "research"
-  )
-    return value;
-  if (value === "paper" || value === "ink" || value === "mono")
-    return "minimal";
-  if (value === "apricot" || value === "obsidian") return "notebook";
-  if (value === "sage" || value === "blueprint") return "research";
-  return DEFAULT_CONFIG.cardTheme;
-}
-
-function normalizeCodeBlockAppearance(
-  value: unknown,
-): LayoutConfig["codeBlockAppearance"] {
-  return value === "macos" || value === "theme"
-    ? value
-    : DEFAULT_CONFIG.codeBlockAppearance;
-}
+import { READING_CONFIG, templateDefaults, restoreConfig } from '../domain/reading-config';
+import { ReadingSettings } from './components/settings/ReadingSettings';
 
 type ReadingSetting =
   | "bodyFontSize"
@@ -73,8 +55,8 @@ function isMarkdownFile(file: File): boolean {
 }
 
 export function App() {
-  const [markdown, setMarkdown] = useState(STARTER_MARKDOWN);
-  const [config, setConfig] = useState<LayoutConfig>(DEFAULT_CONFIG);
+  const { markdown, resetMarkdown, editMarkdown, undo, redo, canUndo, canRedo } = useMarkdownHistory(STARTER_MARKDOWN);
+  const [config, setConfig] = useState<LayoutConfig>(READING_CONFIG);
   const [titleOverride, setTitleOverride] = useState("");
   const [sourceFileName, setSourceFileName] = useState("");
   const [dragging, setDragging] = useState(false);
@@ -122,7 +104,10 @@ export function App() {
     handleExport,
     inspectExportReadiness,
     openExportDialog,
-    setExportDialogOpen,
+    closeExportDialog,
+    shareSupported,
+    photosReady,
+    sharePhotos,
     setExportState,
   } = useExportWorkflow({
     pagePlan,
@@ -132,6 +117,7 @@ export function App() {
   });
   const {
     addImages,
+    importImagesForInsertion,
     bindImageToReference,
     bindSelectedImage,
     bindingFileInputRef,
@@ -193,16 +179,9 @@ export function App() {
       imageBindingOverrides,
     },
     onRestore: (draft) => {
-      if (!draft?.markdown) return;
-      setMarkdown(draft.markdown);
-      setConfig({
-        ...DEFAULT_CONFIG,
-        ...(draft.config ?? {}),
-        cardTheme: normalizeCardTheme(draft.config?.cardTheme),
-        codeBlockAppearance: normalizeCodeBlockAppearance(
-          draft.config?.codeBlockAppearance,
-        ),
-      });
+      if (!draft || typeof draft.markdown !== "string") return;
+      resetMarkdown(upgradeStarterMarkdown(draft.markdown));
+      setConfig(restoreConfig(draft.config));
       setTitleOverride(draft.titleOverride ?? "");
       setSourceFileName(draft.sourceFileName ?? "");
       restoreDraftResources(draft.images, draft.imageBindingOverrides);
@@ -210,14 +189,16 @@ export function App() {
   });
 
   useEffect(() => {
-    document.title = `${articleName} · Md2Card`;
+    document.title = `${articleName} · 徐塔迪图文排版工作台`;
   }, [articleName]);
 
   const updateConfig = <Key extends keyof LayoutConfig>(
     key: Key,
     value: LayoutConfig[Key],
   ) => {
-    setConfig((previous) => ({ ...previous, [key]: value }));
+    setConfig((previous) => key === 'cardTheme'
+      ? { ...templateDefaults(value as LayoutConfig['cardTheme']), authorName: previous.authorName, authorAvatar: previous.authorAvatar, showAvatar: previous.showAvatar, authorDate: previous.authorDate, avatarSize: previous.avatarSize, avatarZoom: previous.avatarZoom, avatarPositionX: previous.avatarPositionX, avatarPositionY: previous.avatarPositionY, cornerLabel: previous.cornerLabel }
+      : ({ ...previous, [key]: value }));
   };
 
   const updateReadingConfig = <Key extends ReadingSetting>(
@@ -247,7 +228,7 @@ export function App() {
       return;
     }
     const nextMarkdown = await file.text();
-    setMarkdown(nextMarkdown);
+    resetMarkdown(nextMarkdown);
     setSourceFileName(file.name);
     setTitleOverride("");
     invalidateLayout();
@@ -271,7 +252,7 @@ export function App() {
     )
       return;
 
-    setMarkdown("");
+    resetMarkdown("");
     setTitleOverride("");
     setSourceFileName("");
     invalidateLayout();
@@ -284,7 +265,13 @@ export function App() {
         uiTheme={uiTheme}
         exportState={exportState}
         onUiThemeChange={setUiTheme}
-        onOpenExport={openExportDialog}
+        onOpenExport={() => {
+          if (compactWorkspace) {
+            setMobilePane("preview");
+            requestAnimationFrame(() => fitPreviewColumns());
+          }
+          openExportDialog();
+        }}
       />
       <MobileWorkspaceTabs
         activePane={mobilePane}
@@ -332,13 +319,18 @@ export function App() {
             localImageReferences={localImageReferences}
             imageBindingSummary={imageBindingSummary}
             onClear={clearArticle}
+            onInsertImages={importImagesForInsertion}
             onImportMarkdown={(file) => void loadFile(file)}
             onTitleChange={setTitleOverride}
             onRestoreDefaultTitle={() => setTitleOverride("")}
             onMarkdownChange={(value) => {
-              setMarkdown(value);
+              editMarkdown(value);
               invalidateLayout();
             }}
+            canUndo={canUndo}
+            canRedo={canRedo}
+            onUndo={() => { undo(); invalidateLayout(); }}
+            onRedo={() => { redo(); invalidateLayout(); }}
             onDraggingChange={setDragging}
             onDropFiles={(files) => {
               const markdownFile = Array.from(files).find(
@@ -347,6 +339,7 @@ export function App() {
                   file.type.startsWith("text/"),
               );
               if (markdownFile) {
+                addImages(files);
                 void loadFile(markdownFile);
                 return;
               }
@@ -368,6 +361,7 @@ export function App() {
               activeCategory={activeSettingsCategory}
               onSelect={setActiveSettingsCategory}
             />
+            {activeSettingsCategory === "reading" && <ReadingSettings config={config} onChange={updateConfig} onReplace={setConfig} />}
             {activeSettingsCategory === "layout" && (
               <LayoutSettings
                 config={config}
@@ -429,6 +423,7 @@ export function App() {
 
       <MeasureStage
         article={article}
+        pagePlan={pagePlan}
         config={config}
         cover={cover}
         resources={resources}
@@ -460,6 +455,12 @@ export function App() {
             requestImageBinding,
             clearBindingOverride: clearImageBindingOverride,
             removeImage: removeLocalImage,
+            removeFromArticle: (url) => {
+              editMarkdown(removeImageFromMarkdown(markdown, url));
+              invalidateLayout();
+              setSelectedImageReference(null);
+              setImageManagerOpen(false);
+            },
             clearUnusedImages,
             clearAllImages: clearLocalImages,
             getImageId: localImageId,
@@ -489,10 +490,13 @@ export function App() {
           config={config}
           exportState={exportState}
           preflight={exportPreflight}
-          onClose={() => setExportDialogOpen(false)}
+          onClose={closeExportDialog}
           onConfigChange={updateConfig}
           onRecheck={() => void inspectExportReadiness()}
-          onExport={() => void handleExport()}
+          onExport={() => void handleExport("zip")}
+          shareSupported={shareSupported}
+          photosReady={photosReady}
+          onPhotos={() => void (photosReady ? sharePhotos() : handleExport("photos"))}
         />
       )}
     </div>

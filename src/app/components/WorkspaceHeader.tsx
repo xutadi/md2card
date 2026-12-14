@@ -39,10 +39,10 @@ export function WorkspaceHeader({
   return (
     <header class="topbar">
       <div class="topbar-branding">
-        <a class="brand" href="../" aria-label="返回 Md2Card 首页">
-          <span class="brand-mark">M</span>
-          <span>Md2Card</span>
-          <small>Markdown 转小红书图片</small>
+        <a class="brand" href="../" aria-label="徐塔迪图文排版工作台">
+          <img class="brand-mark" src="../favicon.svg" width={40} height={40} alt="" />
+          <span>徐塔迪图文排版工作台</span>
+          <small>本地图文排版</small>
         </a>
         <nav class="workspace-site-nav" aria-label="站点导航">
           <a class="workspace-home-link" href="../">首页</a>
